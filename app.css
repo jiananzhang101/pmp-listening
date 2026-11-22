@@ -752,6 +752,96 @@ button:focus-visible, input:focus-visible {
 .tag.forgot { background: var(--pink); color: #1c1e21; }
 .tag.speak { background: var(--mint); color: #1c1e21; }
 
+.q-group h2 {
+  margin: 18px 4px 8px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  font-weight: 650;
+  color: var(--violet);
+}
+
+.q-list {
+  display: grid;
+  gap: 10px;
+}
+
+.q-row {
+  background: var(--paper);
+  border-radius: 18px;
+  padding: 10px 12px;
+  box-shadow: var(--shadow);
+}
+
+.q-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.q-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-btn.q-mark.is-marked {
+  color: #e6b000;
+}
+
+.icon-btn.q-mark.is-marked svg {
+  fill: #f5c518;
+  stroke: #e6b000;
+}
+
+.q-expand svg {
+  transform: rotate(90deg);
+}
+
+.q-row.is-open .q-expand svg {
+  transform: rotate(-90deg);
+}
+
+.q-detail {
+  display: grid;
+  gap: 8px;
+  padding: 4px 6px 8px;
+}
+
+.q-en, .q-zh, .q-point {
+  margin: 0;
+}
+
+.q-en {
+  font-family: "Source Serif 4", "Noto Serif SC", serif;
+  font-size: 22px;
+  line-height: 1.25;
+  font-weight: 650;
+}
+
+.q-zh {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.q-point {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  color: var(--mute);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.q-point span {
+  border-radius: 999px;
+  background: var(--yellow);
+  color: #1c1e21;
+  padding: 2px 8px;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
 @media (max-width: 720px) {
   .plan { grid-template-columns: 1fr; }
   .topbar { align-items: flex-start; flex-direction: column; }

@@ -83,6 +83,14 @@ function IconStar({ on }) {
   );
 }
 
+function IconMark() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4.5h10a1 1 0 0 1 1 1V20l-6-3.4L6 20V5.5a1 1 0 0 1 1-1z"></path>
+    </svg>
+  );
+}
+
 function IconBack() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -208,6 +216,16 @@ function App() {
   const [holdLabel, setHoldLabel] = React.useState("");
   const [browseBank, setBrowseBank] = React.useState(store.bank || "前面");
   const [browseFilter, setBrowseFilter] = React.useState("all");
+  const [openQuestion, setOpenQuestion] = React.useState("");
+  const [marks, setMarks] = React.useState(function () {
+    try {
+      var raw = localStorage.getItem("pmp-interview-marks");
+      var parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch (error) {
+      return {};
+    }
+  });
   const [hideEn, setHideEn] = React.useState(false);
   const [calMonth, setCalMonth] = React.useState(function () {
     const n = new Date();
@@ -327,6 +345,13 @@ function App() {
       utter.rate = tw.rate;
       const voice = pickVoice(voices.current.length ? voices.current : synth.getVoices());
       if (voice) utter.voice = voice;
+      const finish = function () {
+        if (token !== speakToken.current) return;
+        setPlaying(false);
+        setPlayingMark("");
+      };
+      utter.onend = finish;
+      utter.onerror = finish;
       synth.speak(utter);
     }, 60);
     window.setTimeout(function () {
@@ -334,7 +359,7 @@ function App() {
         setPlaying(false);
         setPlayingMark("");
       }
-    }, Math.max(900, String(text || "").length * 90));
+    }, Math.max(1600, String(text || "").length * 140));
   }
 
   React.useEffect(function () {
@@ -904,6 +929,7 @@ function App() {
           <button type="button" aria-current={screen === "random" || randomMode ? "page" : undefined} onClick={function () { setScreen("random"); }}><IconShuffle /><span>随机</span></button>
           <button type="button" aria-current={screen === "book" || bookMode ? "page" : undefined} onClick={function () { setScreen("book"); }}><IconNotebook /><span>错题</span></button>
           <button type="button" aria-current={screen === "banks" || screen === "browse" ? "page" : undefined} onClick={function () { setScreen("banks"); }}><IconLayers /><span>词库</span></button>
+          <button type="button" aria-current={screen === "interview" ? "page" : undefined} onClick={function () { setScreen("interview"); }}><IconSpeaker /><span>面试</span></button>
           <button type="button" aria-current={screen === "me" || screen === "plan" ? "page" : undefined} onClick={function () { setScreen("me"); }}><IconUser /><span>我的</span></button>
         </nav>
       </header>
@@ -1253,6 +1279,62 @@ function App() {
               </React.Fragment>
             );
           })()}
+        </main>
+      ) : null}
+
+      {screen === "interview" ? (
+        <main className="stage top" data-screen-label="面试提问">
+          <section className="sheet lilac">
+            <p className="kicker">FC Mobile</p>
+            <h1>先听提问</h1>
+            <p className="explain">左边喇叭播放这道题的英文。右边箭头展开后，才看到英文、中文和考察点。箭头左边的书签点一下会标黄，再点取消。每个板块最后 10 题，按终面纪要写成美术资源协调的场景。</p>
+          </section>
+          {(window.INTERVIEW_GROUPS || []).map(function (group) {
+            return (
+              <section className="q-group" key={group.id}>
+                <h2>{group.title}</h2>
+                <div className="q-list">
+                  {group.items.map(function (item) {
+                    const open = openQuestion === item.id;
+                    const mark = "q" + item.id;
+                    const flagged = !!marks[item.id];
+                    return (
+                      <article className={"q-row" + (open ? " is-open" : "")} key={item.id}>
+                        <div className="q-bar">
+                          <button type="button" className={"icon-btn" + (playing && playingMark === mark ? " is-on" : "")} aria-label="播放英文提问" onClick={function () { play(item.en, mark); }}>
+                            <IconSpeaker />
+                          </button>
+                          <div className="q-actions">
+                            <button type="button" className={"icon-btn q-mark" + (flagged ? " is-marked" : "")} aria-pressed={flagged} aria-label={flagged ? "取消标记" : "标记这道题"} onClick={function () {
+                              setMarks(function (prev) {
+                                var next = Object.assign({}, prev);
+                                if (next[item.id]) delete next[item.id];
+                                else next[item.id] = true;
+                                try { localStorage.setItem("pmp-interview-marks", JSON.stringify(next)); } catch (error) {}
+                                return next;
+                              });
+                            }}>
+                              <IconMark />
+                            </button>
+                            <button type="button" className={"icon-btn q-expand" + (open ? " is-on" : "")} aria-expanded={open} aria-label={open ? "收起这道题" : "展开这道题"} onClick={function () { setOpenQuestion(open ? "" : item.id); }}>
+                              <IconChevron dir="right" />
+                            </button>
+                          </div>
+                        </div>
+                        {open ? (
+                          <div className="q-detail">
+                            <p className="q-en">{item.en}</p>
+                            <p className="q-zh">{item.zh}</p>
+                            <p className="q-point"><span>考察点</span>{item.point}</p>
+                          </div>
+                        ) : null}
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
         </main>
       ) : null}
 
