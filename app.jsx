@@ -190,9 +190,7 @@ function App() {
   words.forEach(function (word) { byId[word.id] = word; });
   const [tw, setTweak] = useTweaks(window.TWEAK_DEFAULTS);
   const [store, setStore] = React.useState(function () { return Engine.load(words.length); });
-  const [screen, setScreen] = React.useState(function () {
-    return Engine.load(words.length).planned ? "listen" : "me";
-  });
+  const [screen, setScreen] = React.useState("work");
   const [pack, setPack] = React.useState({ day: 0, fresh: [], review: [], queue: [] });
   const [revealed, setRevealed] = React.useState(false);
   const [canChoose, setCanChoose] = React.useState(false);
@@ -219,7 +217,7 @@ function App() {
   const [openQuestion, setOpenQuestion] = React.useState("");
   const [marks, setMarks] = React.useState(function () {
     try {
-      var raw = localStorage.getItem("pmp-interview-marks");
+      var raw = localStorage.getItem("pmp-workplace-marks");
       var parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch (error) {
@@ -920,16 +918,12 @@ function App() {
     <div className={(speaking && store.planned && word ? "app practice" : "app") + (listenWaiting ? " listen-open" : "")} onClick={onListenSurfaceClick}>
       <header className="topbar">
         <div className="brand">
-          <b>听写室</b>
-          <span>{userName ? userName + " · " : ""}{bankInfo.title} · 第 {pack.day + 1} / {store.totalDays} 天{pack.batch > pack.day ? " · 提前到第 " + (pack.batch + 1) + " 天" : ""} · 错题 {openCount}</span>
+          <b>Workplace Listening</b>
+          <span>{userName ? userName + " · " : ""}项目管理</span>
         </div>
         <nav className="nav">
-          <button type="button" aria-current={screen === "listen" ? "page" : undefined} onClick={function () { setScreen("listen"); }}><IconHeadphones /><span>听写</span></button>
-          <button type="button" aria-current={screen === "speak" ? "page" : undefined} onClick={function () { setScreen("speak"); }}><IconMic /><span>口述</span></button>
-          <button type="button" aria-current={screen === "random" || randomMode ? "page" : undefined} onClick={function () { setScreen("random"); }}><IconShuffle /><span>随机</span></button>
-          <button type="button" aria-current={screen === "book" || bookMode ? "page" : undefined} onClick={function () { setScreen("book"); }}><IconNotebook /><span>错题</span></button>
+          <button type="button" aria-current={screen === "work" ? "page" : undefined} onClick={function () { setScreen("work"); }}><IconSpeaker /><span>Workplace Listening</span></button>
           <button type="button" aria-current={screen === "banks" || screen === "browse" ? "page" : undefined} onClick={function () { setScreen("banks"); }}><IconLayers /><span>词库</span></button>
-          <button type="button" aria-current={screen === "interview" ? "page" : undefined} onClick={function () { setScreen("interview"); }}><IconSpeaker /><span>面试</span></button>
           <button type="button" aria-current={screen === "me" || screen === "plan" ? "page" : undefined} onClick={function () { setScreen("me"); }}><IconUser /><span>我的</span></button>
         </nav>
       </header>
@@ -1177,25 +1171,18 @@ function App() {
         <main className="stage top" data-screen-label="词库">
           <section className="sheet lilac">
             <p className="kicker">词库</p>
-            <h1>十个词库都可以进</h1>
-            <p className="explain">不用先练完上一库。当前在练{bankInfo.title}，已认识 {currentStat.known} / {currentStat.total}。带「游戏行业」的，是游戏项目里常听到的词。</p>
+            <h1>按主题查词</h1>
+            <p className="explain">点开一库，直接看里面的词。带「游戏行业」的，是游戏项目里常听到的词。</p>
           </section>
           <div className="book-list">
             {Engine.bankStates(practiceWords, bankId, store.grades, store.mistakes).map(function (item) {
               return (
-                <article className={"bank-card" + (item.current ? " current" : "")} key={item.id}>
-                  <div>
-                    <p className="kicker">{item.status}</p>
+                <article className="bank-card" key={item.id}>
+                  <button type="button" className="bank-open" onClick={function () { setBrowseBank(item.id); setBrowseFilter("all"); setScreen("browse"); }}>
                     <h2>{item.title}</h2>
                     <p className="explain">{item.detail}</p>
-                    <p className="bank-meta">已认识 {item.known} / {item.total}{item.open ? " · 错题 " + item.open : ""}</p>
-                  </div>
-                  <div className="bank-actions">
-                    <button type="button" className={item.current ? "ghost" : "primary"} onClick={function () { enterBank(item.id); }}>
-                      {item.current ? "继续听写" : "进入这一库"}
-                    </button>
-                    <button type="button" className="tool list-tool" aria-label="单词表" title="单词表" onClick={function () { setBrowseBank(item.id); setBrowseFilter("all"); setScreen("browse"); }}><IconList /></button>
-                  </div>
+                    <p className="bank-meta">{item.total} 个词</p>
+                  </button>
                 </article>
               );
             })}
@@ -1282,14 +1269,14 @@ function App() {
         </main>
       ) : null}
 
-      {screen === "interview" ? (
-        <main className="stage top" data-screen-label="面试提问">
+      {screen === "work" ? (
+        <main className="stage top" data-screen-label="Workplace Listening">
           <section className="sheet lilac">
-            <p className="kicker">FC Mobile</p>
-            <h1>先听提问</h1>
-            <p className="explain">左边喇叭播放这道题的英文。右边箭头展开后，才看到英文、中文和考察点。箭头左边的书签点一下会标黄，再点取消。每个板块最后 10 题，按终面纪要写成美术资源协调的场景。</p>
+            <p className="kicker">工作场合</p>
+            <h1>Workplace Listening</h1>
+            <p className="explain">左边喇叭播放这句英文。右边箭头展开后，才看到英文、中文，以及你会在什么场合听到。箭头左边的书签点一下会标黄，再点取消。</p>
           </section>
-          {(window.INTERVIEW_GROUPS || []).map(function (group) {
+          {(window.WORKPLACE_GROUPS || []).map(function (group) {
             return (
               <section className="q-group" key={group.id}>
                 <h2>{group.title}</h2>
@@ -1301,22 +1288,22 @@ function App() {
                     return (
                       <article className={"q-row" + (open ? " is-open" : "")} key={item.id}>
                         <div className="q-bar">
-                          <button type="button" className={"icon-btn" + (playing && playingMark === mark ? " is-on" : "")} aria-label="播放英文提问" onClick={function () { play(item.en, mark); }}>
+                          <button type="button" className={"icon-btn" + (playing && playingMark === mark ? " is-on" : "")} aria-label="播放这句英文" onClick={function () { play(item.en, mark); }}>
                             <IconSpeaker />
                           </button>
                           <div className="q-actions">
-                            <button type="button" className={"icon-btn q-mark" + (flagged ? " is-marked" : "")} aria-pressed={flagged} aria-label={flagged ? "取消标记" : "标记这道题"} onClick={function () {
+                            <button type="button" className={"icon-btn q-mark" + (flagged ? " is-marked" : "")} aria-pressed={flagged} aria-label={flagged ? "取消标记" : "标记这句"} onClick={function () {
                               setMarks(function (prev) {
                                 var next = Object.assign({}, prev);
                                 if (next[item.id]) delete next[item.id];
                                 else next[item.id] = true;
-                                try { localStorage.setItem("pmp-interview-marks", JSON.stringify(next)); } catch (error) {}
+                                try { localStorage.setItem("pmp-workplace-marks", JSON.stringify(next)); } catch (error) {}
                                 return next;
                               });
                             }}>
                               <IconMark />
                             </button>
-                            <button type="button" className={"icon-btn q-expand" + (open ? " is-on" : "")} aria-expanded={open} aria-label={open ? "收起这道题" : "展开这道题"} onClick={function () { setOpenQuestion(open ? "" : item.id); }}>
+                            <button type="button" className={"icon-btn q-expand" + (open ? " is-on" : "")} aria-expanded={open} aria-label={open ? "收起这句" : "展开这句"} onClick={function () { setOpenQuestion(open ? "" : item.id); }}>
                               <IconChevron dir="right" />
                             </button>
                           </div>
@@ -1325,7 +1312,7 @@ function App() {
                           <div className="q-detail">
                             <p className="q-en">{item.en}</p>
                             <p className="q-zh">{item.zh}</p>
-                            <p className="q-point"><span>考察点</span>{item.point}</p>
+                            <p className="q-point"><span>场合</span>{item.point}</p>
                           </div>
                         ) : null}
                       </article>
@@ -1340,37 +1327,14 @@ function App() {
 
       {screen === "me" || screen === "plan" ? (
         <main className="stage top" data-screen-label="我的">
-          <section className="sheet">
-            <p className="kicker">{bankInfo.title}</p>
-            <h1>每天听多少</h1>
-            <p className="explain">这一库有 {bankWords.length} 个词。天数和每天的新词会互相算出另一个数。词库里每一库都可以直接进入。</p>
-            <div className="plan">
-              <label className="field">
-                <span>用多少天过完</span>
-                <input type="number" min="7" max="180" value={draftDays} onChange={function (event) { onDays(event.target.value); }} />
-              </label>
-              <label className="field">
-                <span>每天新词</span>
-                <input type="number" min="5" max="80" value={draftCount} onChange={function (event) { onCount(event.target.value); }} />
-              </label>
-            </div>
-            <label className="field">
-              <span>从哪一天开始</span>
-              <input type="date" value={draftStart} onChange={function (event) { setDraftStart(event.target.value); }} />
-            </label>
-            <p className="explain">第 1 天先听这一库最常见的 {draftCount} 个。点开单词后再选知道意思、模糊或完全不记得。5 秒没点开会直接出现单词，并记成还不熟悉。</p>
-            <div className="done-actions">
-              <button type="button" className="primary" onClick={savePlan}>开始今天的听写</button>
-            </div>
-          </section>
           <section className="sheet mint">
             <p className="kicker">打卡</p>
             <h1>{checkedDays.length ? "连续 " + streak + " 天" : "还没有打卡"}</h1>
             <p className="explain">{todayOn
               ? "今天已经打卡。" + practiceLine(todayEntry) + "。"
               : (streak
-                ? "今天还没打卡。连续天数还算着，听写里选一次，或者口述里说出一个词，就会接上。"
-                : "听写里做出选择，或者口述里说出一个词，这一天就算打卡。只是打开页面不算。")}</p>
+                ? "今天还没有新的记录。"
+                : "以前练过的日子会记在这里。")}</p>
             <div className="cal-stats">
               <p>本月 {monthCount} 天</p>
               <p>累计 {checkedDays.length} 天</p>
@@ -1410,7 +1374,7 @@ function App() {
                   {(pickedEntry.speak || 0) ? <p>口述：正确 {pickedEntry.speakOk || 0}，接近 {pickedEntry.speakNear || 0}，没对上 {pickedEntry.speakMiss || 0}。</p> : null}
                 </React.Fragment>
               ) : (
-                <p>{calDay > today ? "这一天还没到。" : "这一天还没听写，也没口述。"}</p>
+                <p>{calDay > today ? "这一天还没到。" : "这一天没有记录。"}</p>
               )}
             </div>
           </section>
@@ -1418,16 +1382,8 @@ function App() {
             <p className="kicker">我的</p>
             <h1>{userName ? userName : "还没有登录"}</h1>
             <p className="explain">{userName
-              ? "这个账号的听写计划、词库进度和错题记在这台浏览器里。下次用同一个名字和密码登录，会回到现在的进度。"
-              : "注册一个名字，当前的计划和进度会记到这个账号上。登录后换一台浏览器的进度不会跟着走。"}</p>
-            {userName ? (
-              <div className="me-stats">
-                <p>当前词库 · {bankInfo.title}</p>
-                <p>本库已认识 {Engine.bankStat(words, bankId, store.grades, store.mistakes).known} / {bankWords.length}</p>
-                <p>今天第 {pack.day + 1} / {store.totalDays} 天 · 每天 {store.dailyNew} 个新词</p>
-                <p>错题 {openCount}</p>
-              </div>
-            ) : null}
+              ? "这个账号记在这台浏览器里。下次用同一个名字和密码登录，会回到现在的收藏和记录。"
+              : "注册一个名字，收藏和记录会记到这个账号上。登录后换一台浏览器的记录不会跟着走。"}</p>
             {userName ? (
               <div className="done-actions">
                 <button type="button" className="ghost" onClick={signOut}>退出登录</button>

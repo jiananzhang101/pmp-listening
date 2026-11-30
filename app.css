@@ -590,13 +590,23 @@ button:focus-visible, input:focus-visible {
 .bank-card {
   background: var(--paper);
   border-radius: 22px;
-  padding: 18px;
+  padding: 0;
   box-shadow: var(--shadow);
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  align-items: center;
+  display: block;
 }
+
+.bank-open {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 22px;
+  padding: 18px;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.bank-open h2 { margin: 0 0 6px; }
 
 .bank-card:nth-child(4n + 1) { background: var(--yellow); }
 .bank-card:nth-child(4n + 2) { background: var(--mint); }
