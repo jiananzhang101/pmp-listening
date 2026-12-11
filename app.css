@@ -852,6 +852,27 @@ button:focus-visible, input:focus-visible {
   letter-spacing: 0.04em;
 }
 
+.q-note {
+  margin: 0;
+  color: var(--mute);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.speak-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.speak-body { flex: 1; min-width: 0; }
+
+.speak-zh {
+  margin: 10px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
 @media (max-width: 720px) {
   .plan { grid-template-columns: 1fr; }
   .topbar { align-items: flex-start; flex-direction: column; }

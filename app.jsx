@@ -215,6 +215,8 @@ function App() {
   const [browseBank, setBrowseBank] = React.useState(store.bank || "前面");
   const [browseFilter, setBrowseFilter] = React.useState("all");
   const [openQuestion, setOpenQuestion] = React.useState("");
+  const [workGroup, setWorkGroup] = React.useState("");
+  const [oralGroup, setOralGroup] = React.useState("");
   const [marks, setMarks] = React.useState(function () {
     try {
       var raw = localStorage.getItem("pmp-workplace-marks");
@@ -225,6 +227,9 @@ function App() {
     }
   });
   const [hideEn, setHideEn] = React.useState(false);
+  const [recId, setRecId] = React.useState("");
+  const [oralHits, setOralHits] = React.useState({});
+  const oralToken = React.useRef(0);
   const [calMonth, setCalMonth] = React.useState(function () {
     const n = new Date();
     return { y: n.getFullYear(), m: n.getMonth() };
@@ -381,6 +386,8 @@ function App() {
     setShowAnswer(false);
     setSpeechError("");
     setListening(false);
+    setRecId("");
+    oralToken.current += 1;
     if (recRef.current) {
       try { recRef.current.abort(); } catch (err) {}
       recRef.current = null;
@@ -593,6 +600,89 @@ function App() {
 
   function stopMic() {
     if (recRef.current) recRef.current.stop();
+  }
+
+  function toggleOral(item) {
+    if (recId === item.id && recRef.current) {
+      try { recRef.current.stop(); } catch (err) {}
+      return;
+    }
+    oralToken.current += 1;
+    if (recRef.current) {
+      try { recRef.current.abort(); } catch (err) {}
+      recRef.current = null;
+    }
+    const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Rec) {
+      setSpeechError("这台浏览器不能识别发音。请用 Chrome 或 Edge，并允许麦克风。");
+      return;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    const token = oralToken.current;
+    const rec = new Rec();
+    rec.lang = "en-US";
+    rec.interimResults = true;
+    rec.continuous = true;
+    rec.maxAlternatives = 4;
+    let text = "";
+    rec.onresult = function (event) {
+      if (token !== oralToken.current) return;
+      const parts = [];
+      for (let i = 0; i < event.results.length; i++) {
+        const row = event.results[i];
+        let best = row[0];
+        for (let j = 1; j < row.length; j++) {
+          const alt = Engine.judge({ say: item.en }, row[j].transcript, tw.strictness).score;
+          const cur = Engine.judge({ say: item.en }, best.transcript, tw.strictness).score;
+          if (alt > cur) best = row[j];
+        }
+        parts.push(best.transcript);
+      }
+      text = parts.join(" ").replace(/\s+/g, " ").trim();
+      setHeard(text);
+    };
+    rec.onerror = function (event) {
+      if (token !== oralToken.current) return;
+      if (event.error === "aborted" || event.error === "no-speech") return;
+      if (event.error === "not-allowed") setSpeechError("麦克风被关掉了。请在浏览器地址栏允许使用麦克风。");
+      else setSpeechError("没有听清。再靠近一点说一次。");
+      setRecId("");
+      setListening(false);
+    };
+    rec.onend = function () {
+      if (token !== oralToken.current) return;
+      const judged = Engine.judge({ say: item.en }, text, tw.strictness);
+      setOralHits(function (prev) {
+        const next = Object.assign({}, prev);
+        next[item.id] = { label: judged.label, heard: text };
+        return next;
+      });
+      setRecId("");
+      setListening(false);
+      recRef.current = null;
+    };
+    recRef.current = rec;
+    setSpeechError("");
+    setHeard("");
+    setRecId(item.id);
+    setListening(true);
+    try {
+      rec.start();
+    } catch (err) {
+      setSpeechError("麦克风没有打开。请允许使用麦克风后再试。");
+      setRecId("");
+      setListening(false);
+    }
+  }
+
+  function stopOral() {
+    oralToken.current += 1;
+    if (recRef.current) {
+      try { recRef.current.abort(); } catch (err) {}
+      recRef.current = null;
+    }
+    setRecId("");
+    setListening(false);
   }
 
   function savePlan() {
@@ -922,7 +1012,8 @@ function App() {
           <span>{userName ? userName + " · " : ""}项目管理</span>
         </div>
         <nav className="nav">
-          <button type="button" aria-current={screen === "work" ? "page" : undefined} onClick={function () { setScreen("work"); }}><IconSpeaker /><span>Workplace Listening</span></button>
+          <button type="button" aria-current={screen === "work" ? "page" : undefined} onClick={function () { setWorkGroup(""); setOpenQuestion(""); setScreen("work"); window.scrollTo(0, 0); }}><IconSpeaker /><span>Workplace Listening</span></button>
+          <button type="button" aria-current={screen === "oral" ? "page" : undefined} onClick={function () { stopOral(); setOralGroup(""); setScreen("oral"); window.scrollTo(0, 0); }}><IconMic /><span>口语</span></button>
           <button type="button" aria-current={screen === "banks" || screen === "browse" ? "page" : undefined} onClick={function () { setScreen("banks"); }}><IconLayers /><span>词库</span></button>
           <button type="button" aria-current={screen === "me" || screen === "plan" ? "page" : undefined} onClick={function () { setScreen("me"); }}><IconUser /><span>我的</span></button>
         </nav>
@@ -1271,17 +1362,45 @@ function App() {
 
       {screen === "work" ? (
         <main className="stage top" data-screen-label="Workplace Listening">
-          <section className="sheet lilac">
-            <p className="kicker">工作场合</p>
-            <h1>Workplace Listening</h1>
-            <p className="explain">左边喇叭播放这句英文。右边箭头展开后，才看到英文、中文，以及你会在什么场合听到。箭头左边的书签点一下会标黄，再点取消。</p>
-          </section>
-          {(window.WORKPLACE_GROUPS || []).map(function (group) {
+          {(function () {
+            const groups = window.WORKPLACE_GROUPS || [];
+            const picked = groups.filter(function (group) { return group.id === workGroup; })[0];
+            if (!picked) {
+              return (
+                <React.Fragment>
+                  <section className="sheet lilac">
+                    <p className="kicker">工作场合</p>
+                    <h1>Workplace Listening</h1>
+                    <p className="explain">先点开一个板块，再听里面的句子。</p>
+                  </section>
+                  <div className="book-list">
+                    {groups.map(function (group) {
+                      return (
+                        <article className="bank-card" key={group.id}>
+                          <button type="button" className="bank-open" onClick={function () { setOpenQuestion(""); setWorkGroup(group.id); window.scrollTo(0, 0); }}>
+                            <h2>{group.title}</h2>
+                            <p className="bank-meta">{group.items.length} 句</p>
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </React.Fragment>
+              );
+            }
             return (
-              <section className="q-group" key={group.id}>
-                <h2>{group.title}</h2>
-                <div className="q-list">
-                  {group.items.map(function (item) {
+              <React.Fragment>
+                <section className="sheet lilac">
+                  <p className="kicker">Workplace Listening</p>
+                  <h1>{picked.title}</h1>
+                  <p className="explain">这一板块 {picked.items.length} 句。左边喇叭播放英文，右边箭头展开后才看到英文、中文和场合。书签点一下会标黄，再点取消。</p>
+                  <div className="browse-foot">
+                    <button type="button" className="tool" aria-label="返回板块" title="返回板块" onClick={function () { setOpenQuestion(""); setWorkGroup(""); window.scrollTo(0, 0); }}><IconBack /></button>
+                  </div>
+                </section>
+                <section className="q-group">
+                  <div className="q-list">
+                  {picked.items.map(function (item) {
                     const open = openQuestion === item.id;
                     const mark = "q" + item.id;
                     const flagged = !!marks[item.id];
@@ -1313,15 +1432,92 @@ function App() {
                             <p className="q-en">{item.en}</p>
                             <p className="q-zh">{item.zh}</p>
                             <p className="q-point"><span>场合</span>{item.point}</p>
+                            {item.note ? <p className="q-note">{item.note}</p> : null}
                           </div>
                         ) : null}
                       </article>
                     );
                   })}
-                </div>
-              </section>
+                  </div>
+                </section>
+              </React.Fragment>
             );
-          })}
+          })()}
+        </main>
+      ) : null}
+
+      {screen === "oral" ? (
+        <main className="stage top" data-screen-label="口语">
+          {(function () {
+            const groups = window.WORKPLACE_GROUPS || [];
+            const picked = groups.filter(function (group) { return group.id === oralGroup; })[0];
+            if (!picked) {
+              return (
+                <React.Fragment>
+                  <section className="sheet lilac">
+                    <p className="kicker">工作场合</p>
+                    <h1>口语</h1>
+                    <p className="explain">先点开一个板块。进去之后，卡片上是中文，点麦克风开始说，再点一次停止。</p>
+                  </section>
+                  <div className="book-list">
+                    {groups.map(function (group) {
+                      return (
+                        <article className="bank-card" key={group.id}>
+                          <button type="button" className="bank-open" onClick={function () { setOralGroup(group.id); window.scrollTo(0, 0); }}>
+                            <h2>{group.title}</h2>
+                            <p className="bank-meta">{group.items.length} 句</p>
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </React.Fragment>
+              );
+            }
+            return (
+              <React.Fragment>
+                <section className="sheet lilac">
+                  <p className="kicker">口语</p>
+                  <h1>{picked.title}</h1>
+                  <p className="explain">这一板块 {picked.items.length} 句。卡片上是中文。点麦克风开始说英文，再点一次停止。停止后会告诉你说得对不对。</p>
+                  {speechError ? <p className="explain">{speechError}</p> : null}
+                  <div className="browse-foot">
+                    <button type="button" className="tool" aria-label="返回板块" title="返回板块" onClick={function () { stopOral(); setOralGroup(""); window.scrollTo(0, 0); }}><IconBack /></button>
+                  </div>
+                </section>
+                <section className="q-group">
+                  <div className="q-list">
+                  {picked.items.map(function (item) {
+                    const live = recId === item.id;
+                    const hit = oralHits[item.id];
+                    const verdict = !hit ? "" : hit.label === "正确" ? "说对了" : hit.label === "接近" ? "接近" : hit.label === "没听清" ? "没听清" : "没说对";
+                    const tone = !hit ? "" : hit.label === "正确" ? "ok" : hit.label === "接近" ? "near" : "bad";
+                    return (
+                      <article className="q-row" key={item.id}>
+                        <div className="speak-line">
+                          <button type="button" className={"icon-btn" + (live ? " is-on" : "")} aria-pressed={live} aria-label={live ? "停止录音" : "开始录音"} onClick={function () { toggleOral(item); }}>
+                            <IconMic />
+                          </button>
+                          <div className="speak-body">
+                            <p className="speak-zh">{item.zh}</p>
+                            {live && heard ? <p className="heard">正在听：{heard}</p> : null}
+                            {hit && !live ? (
+                              <div className="q-detail">
+                                <p className={tone}><b>{verdict}</b></p>
+                                <p className="q-en">{item.en}</p>
+                                {hit.heard ? <p className="heard">听到：{hit.heard}</p> : null}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                  </div>
+                </section>
+              </React.Fragment>
+            );
+          })()}
         </main>
       ) : null}
 
